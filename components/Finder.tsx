@@ -54,6 +54,37 @@ const zipLabel = (progress: ZipProgress | null, key: string, idle: string): stri
   return `zipping ${Math.floor((progress.written / progress.total) * 100)}%`;
 };
 
+// Row actions are icon-only so three of them fit a phone-width row. The
+// accessible name lives in aria-label/title; 40px keeps the tap target usable.
+const ICON_PATHS = {
+  download: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2",
+  unlock:
+    "M7 11V8a5 5 0 019.5-2.2M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z",
+  trash:
+    "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3",
+} as const;
+
+const iconButtonClass = (hover: "violet" | "red") =>
+  "bg-slate-300 dark:bg-slate-600 disabled:opacity-50 duration-300 flex h-10 items-center justify-center ml-2 rounded-full shrink-0 transition-all w-10 " +
+  (hover === "red"
+    ? "hover:bg-red-300 hover:dark:bg-red-600 hover:text-red-700 hover:dark:text-red-100"
+    : "hover:bg-violet-400 hover:dark:bg-violet-700 hover:text-violet-700 hover:dark:text-violet-100");
+
+const Icon: React.FC<{ name: keyof typeof ICON_PATHS }> = ({ name }) => (
+  <svg
+    aria-hidden="true"
+    className="h-5 w-5"
+    fill="none"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    viewBox="0 0 24 24"
+  >
+    <path d={ICON_PATHS[name]} />
+  </svg>
+);
+
 const formatBytes = (bytes: number): string => {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;
@@ -380,41 +411,61 @@ const Finder: React.FC<FinderProps> = ({
         <div className="flex grow items-center justify-end">
           <div>{entry.size.toLocaleString()} bytes</div>
           <button
-            className="bg-slate-300 dark:bg-slate-600 hover:bg-violet-400 hover:dark:bg-violet-700 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-violet-700 hover:dark:text-violet-100 text-sm transition-all"
+            aria-label="Download (still encrypted)"
+            className={iconButtonClass("violet")}
+            title="Download (still encrypted)"
             onClick={() => downloadEntry(entry)}
           >
-            download
+            <Icon name="download" />
           </button>
           {entry.contentFormat === "v2-framed" && !locked ? (
             <button
-              className="bg-slate-300 dark:bg-slate-600 hover:bg-violet-400 hover:dark:bg-violet-700 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-violet-700 hover:dark:text-violet-100 text-sm transition-all"
-              title="Save the decrypted file (plaintext)"
+              aria-label="Save decrypted file (plaintext)"
+              className={iconButtonClass("violet")}
+              title="Save decrypted file (plaintext)"
               onClick={() => downloadDecrypted(entry)}
             >
-              save decrypted
+              <Icon name="unlock" />
             </button>
           ) : null}
           <button
-            className="bg-slate-300 dark:bg-slate-600 hover:bg-red-300 hover:dark:bg-red-600 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-red-700 hover:dark:text-red-100 text-sm transition-all"
+            aria-label="Delete"
+            className={iconButtonClass("red")}
+            title="Delete"
             onClick={() => deleteEntry(entry)}
           >
-            delete
+            <Icon name="trash" />
           </button>
         </div>
       ) : (
         <div className="flex grow items-center justify-end">
+          {zipProgress?.pathKey === pathKey(entry) ? (
+            // Progress is text, so the active button widens instead of
+            // showing the icon; the others stay icons.
+            <button
+              className="bg-slate-300 dark:bg-slate-600 flex font-semibold h-10 items-center ml-2 opacity-50 px-4 rounded-full text-sm"
+              disabled
+            >
+              {zipLabel(zipProgress, pathKey(entry), "")}
+            </button>
+          ) : (
+            <button
+              aria-label="Download folder as zip (still encrypted)"
+              className={iconButtonClass("violet")}
+              disabled={isZipping}
+              title="Download folder as zip (still encrypted)"
+              onClick={() => downloadFolderAsZip(entry.opaquePath, entry.name ?? entry.opaqueId)}
+            >
+              <Icon name="download" />
+            </button>
+          )}
           <button
-            className="bg-slate-300 dark:bg-slate-600 disabled:opacity-50 hover:bg-violet-400 hover:dark:bg-violet-700 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-violet-700 hover:dark:text-violet-100 text-sm transition-all"
-            disabled={isZipping}
-            onClick={() => downloadFolderAsZip(entry.opaquePath, entry.name ?? entry.opaqueId)}
-          >
-            {zipLabel(zipProgress, pathKey(entry), "download folder")}
-          </button>
-          <button
-            className="bg-slate-300 dark:bg-slate-600 hover:bg-red-300 hover:dark:bg-red-600 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-red-700 hover:dark:text-red-100 text-sm transition-all"
+            aria-label="Delete"
+            className={iconButtonClass("red")}
+            title="Delete"
             onClick={() => deleteEntry(entry)}
           >
-            delete
+            <Icon name="trash" />
           </button>
         </div>
       );
