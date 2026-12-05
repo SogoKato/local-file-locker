@@ -24,13 +24,34 @@ const collectDirPaths = (entries: VaultEntry[], prefix: string): string[] =>
     return [path, ...childPaths];
   });
 
+type PendingFile = { file: File; subDir: string[] };
+
+// Files picked from a folder carry webkitRelativePath ("top/sub/a.txt"). The
+// parent segments become sub-directories under the typed Directory; dropping
+// the top segment lets an unzipped backup folder restore onto the vault root.
+const toPending = (
+  files: File[],
+  fromFolder: boolean,
+  skipTop: boolean
+): PendingFile[] =>
+  files
+    .filter((f) => f.name !== ".DS_Store")
+    .map((file) => {
+      const rel = fromFolder ? file.webkitRelativePath : "";
+      const parts = rel.split("/").filter((s) => s !== "");
+      const dirs = parts.slice(0, -1);
+      return { file, subDir: skipTop ? dirs.slice(1) : dirs };
+    });
+
 const NewFile: React.FC<NewFileProps> = ({
   className,
   entries,
   setEntries,
   password,
 }) => {
-  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [picked, setPicked] = useState<File[]>([]);
+  const [fromFolder, setFromFolder] = useState<boolean>(false);
+  const [skipTop, setSkipTop] = useState<boolean>(false);
   const [hasEncFile, setHasEncFile] = useState<boolean>(false);
   const [hasLflFile, setHasLflFile] = useState<boolean>(false);
   const [lflOnly, setLflOnly] = useState<boolean>(false);
@@ -38,8 +59,15 @@ const NewFile: React.FC<NewFileProps> = ({
   const [isEncrypting, setIsEncrypting] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const newFiles = useMemo(
+    () => toPending(picked, fromFolder, skipTop),
+    [picked, fromFolder, skipTop]
+  );
+  // Creating directories needs the password even when every file is a .lfl.
+  const needsPassword = !lflOnly || newFiles.some((p) => p.subDir.length > 0);
   const disabled =
-    newFiles.length === 0 || (password === "" && !lflOnly) || isEncrypting;
+    newFiles.length === 0 || (password === "" && needsPassword) || isEncrypting;
   const dirPaths = useMemo(() => collectDirPaths(entries, ""), [entries]);
 
   useEffect(() => {
@@ -48,9 +76,16 @@ const NewFile: React.FC<NewFileProps> = ({
     return () => clearTimeout(timer);
   }, [successMessage]);
 
-  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.currentTarget.files ?? []);
-    setNewFiles(files);
+  const onChange =
+    (folder: boolean) => (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []).filter(
+      (f) => f.name !== ".DS_Store"
+    );
+    // Only one of the two inputs feeds the queue at a time.
+    const other = folder ? fileInputRef.current : folderInputRef.current;
+    if (other) other.value = "";
+    setFromFolder(folder);
+    setPicked(files);
     const encFiles = files.filter((f) => f.name.endsWith(".enc"));
     const lflFiles = files.filter((f) => f.name.endsWith(".lfl"));
     setHasEncFile(encFiles.length > 0);
@@ -63,9 +98,19 @@ const NewFile: React.FC<NewFileProps> = ({
     setSuccessMessage(null);
     try {
       const segments = dirPath.split("/").filter((s) => s.trim() !== "");
-      const parentPath = await resolveOrCreateDirPath(segments, password);
+      const dirCache = new Map<string, string[]>();
+      const resolveParent = async (subDir: string[]) => {
+        const key = subDir.join("/");
+        let cached = dirCache.get(key);
+        if (!cached) {
+          cached = await resolveOrCreateDirPath([...segments, ...subDir], password);
+          dirCache.set(key, cached);
+        }
+        return cached;
+      };
 
-      for (const file of newFiles) {
+      for (const { file, subDir } of newFiles) {
+        const parentPath = await resolveParent(subDir);
         if (file.name.endsWith(".lfl")) {
           const bytes = new Uint8Array(await file.arrayBuffer());
           await importExportedFile(parentPath, bytes);
@@ -84,7 +129,8 @@ const NewFile: React.FC<NewFileProps> = ({
 
       const count = newFiles.length;
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setNewFiles([]);
+      if (folderInputRef.current) folderInputRef.current.value = "";
+      setPicked([]);
       setHasEncFile(false);
       setHasLflFile(false);
       setLflOnly(false);
@@ -107,8 +153,30 @@ const NewFile: React.FC<NewFileProps> = ({
           type="file"
           multiple
           ref={fileInputRef}
-          onChange={onChange}
+          onChange={onChange(false)}
         />
+        <label className="flex gap-2 items-center text-sm">
+          <span>Folder:</span>
+          <input
+            className="file:bg-violet-300 file:dark:bg-violet-600 file:hover:bg-violet-400 file:hover:dark:bg-violet-700 file:border-0 file:cursor-pointer file:duration-300 file:mr-4 file:rounded-full file:px-4 file:py-2 file:text-sm file:font-semibold file:text-violet-700 dark:file:text-violet-100 file:transition-all"
+            type="file"
+            ref={(el) => {
+              folderInputRef.current = el;
+              el?.setAttribute("webkitdirectory", "");
+            }}
+            onChange={onChange(true)}
+          />
+        </label>
+        {fromFolder ? (
+          <label className="flex gap-2 items-center text-sm">
+            <input
+              type="checkbox"
+              checked={skipTop}
+              onChange={(e) => setSkipTop(e.target.checked)}
+            />
+            Skip the top-level folder name (e.g. restoring an unzipped backup)
+          </label>
+        ) : null}
         <label className="flex gap-4 items-center">
           <div>Directory:</div>
           <div className="relative">

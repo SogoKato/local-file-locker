@@ -290,6 +290,16 @@ verbatim コピー。contentFormat で拡張子を分ける:
 ※ `.lfl` はバイト列のコピーだけで、埋め込み opaque id をそのまま OPFS 名に
 再利用する（AAD 整合性を保つため）。復号はしないのでパスワード不要。
 
+### フォルダ一括アップロード
+
+`NewFile.tsx` の Folder 入力（`webkitdirectory`）で選んだフォルダは、
+`webkitRelativePath` の親セグメントを Directory 欄のパスの下のサブディレクトリ
+として `resolveOrCreateDirPath` で解決し、上記3分岐へそのまま流す。解決結果は
+ディレクトリごとにキャッシュする。展開済みバックアップの復元用に「最上位フォル
+ダ名を省く」オプションがある。サブディレクトリの作成には名前の暗号化が要るた
+め、`.lfl` のみでもフォルダ選択時はパスワードが必要。`.DS_Store` は無視する。
+iOS Safari での `webkitdirectory` 対応は未確認。
+
 ### `.lfl` 再インポートの衝突
 
 同じ opaque id のエントリが既に存在する場合は**中断してエラー**にする（新し
@@ -463,9 +473,6 @@ key  = SHA-256(password_utf8)        ← ソルトなし・ストレッチング
 
 技術的障害はなく、現設計と矛盾しないことを確認済みの未実装項目:
 
-- **フォルダ一括アップロード**: `<input webkitdirectory>` /
-  `DataTransferItem.webkitGetAsEntry()` で相対パスを得て
-  `resolveOrCreateDirPath` + `writeNewFile` に流すだけ。新規ライブラリ不要。
 - **zip アップロードからの展開**: unzip が要る（`fflate` 等の追加）。
 - **move（移動）機能**: AAD がエントリ自身の opaque id のみに束縛されている
   ため（§7）、移動先の親を変えても**再暗号化は不要**。OPFS に安定した親跨ぎ
