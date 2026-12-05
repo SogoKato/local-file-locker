@@ -105,6 +105,21 @@ const Finder: React.FC<FinderProps> = ({
     startDownload(blob, filename);
   };
 
+  // Saves the decrypted bytes under the real filename. Unlike downloadEntry
+  // this writes plaintext to the user's disk, so it is a separate, explicit
+  // action. Reuses the preview's cached plaintext when present but does not
+  // cache a fresh decrypt (it would pin the file in memory for no reason).
+  const downloadDecrypted = async (entry: VaultFileEntry) => {
+    if (entry.name === null) return;
+    try {
+      const plain = entry.plainData ?? (await openFileContent(entry, password));
+      startDownload(new Blob([plain], { type: getMimeType(plain) }), entry.name);
+    } catch (e) {
+      console.error(e);
+      alert("failed to decrypt! (wrong password?)");
+    }
+  };
+
   // Zips a folder's contents exactly as stored on disk (still encrypted) -
   // no password needed, so locked entries are included too, just named
   // after their opaque id instead of their real name.
@@ -370,6 +385,15 @@ const Finder: React.FC<FinderProps> = ({
           >
             download
           </button>
+          {entry.contentFormat === "v2-framed" && !locked ? (
+            <button
+              className="bg-slate-300 dark:bg-slate-600 hover:bg-violet-400 hover:dark:bg-violet-700 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-violet-700 hover:dark:text-violet-100 text-sm transition-all"
+              title="Save the decrypted file (plaintext)"
+              onClick={() => downloadDecrypted(entry)}
+            >
+              save decrypted
+            </button>
+          ) : null}
           <button
             className="bg-slate-300 dark:bg-slate-600 hover:bg-red-300 hover:dark:bg-red-600 duration-300 font-semibold ml-2 px-4 py-2 rounded-full hover:text-red-700 hover:dark:text-red-100 text-sm transition-all"
             onClick={() => deleteEntry(entry)}
