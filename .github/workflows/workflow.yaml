@@ -28,12 +28,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          target: wasm32-unknown-unknown
-      - name: Install Rust tools
-        run: cargo install wasm-pack
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
@@ -51,9 +45,6 @@ jobs:
             ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build wasm
-        working-directory: wasm-crypto
-        run: wasm-pack build --target web
       - name: Build with Next.js
         run: pnpm build
       - name: Upload artifact

@@ -448,8 +448,8 @@ key  = SHA-256(password_utf8)        ← ソルトなし・ストレッチング
 - `components/LegacyFinder.tsx`: 旧 Finder のコピーに `decryptLegacy` を差した
   もの。`lib/opfs.ts`（実名 = OPFS 名、opaque 化なし、ロック概念なし）をその
   まま使う。
-- `app/legacy/{page,layout}.tsx`: `app/bench/` と同じ構成（クライアントページ
-  + メタデータ用サーバーレイアウト、`robots: noindex`）。書き込み系コンポーネ
+- `app/legacy/{page,layout}.tsx`: クライアントページ + メタデータ用サーバー
+  レイアウト（`robots: noindex`）。書き込み系コンポーネ
   ントは持たない。
 
 ---
@@ -467,14 +467,6 @@ key  = SHA-256(password_utf8)        ← ソルトなし・ストレッチング
   `lib/vault.ts` と同じ AAD 構築で name→content の順に復号試行。候補1件あたり
   60万反復 PBKDF2 で高コストなため、走査前に1回分を実測して所要時間を見積もり
   表示し、小さい `--max`/`--depth` を推奨する。
-
-### `wasm-crypto`
-
-`/bench` ページ（AES-GCM スループット比較のデモ）専用。実アプリの暗号経路は
-コミット `6db6a05` で SubtleCrypto に一本化済みで、この crate の
-`encrypt`/`decrypt`/`hash_password` は死コードだったため削除済み。現在は
-`BenchCipher`（生鍵での AES-GCM、パスワード非依存）のみ生存。CI の
-`wasm-pack build --target web` で `pkg/` を生成する。
 
 ---
 
@@ -520,4 +512,3 @@ key  = SHA-256(password_utf8)        ← ソルトなし・ストレッチング
 | `app/page.tsx` | メインページ。password/debouncedPassword の2系統 |
 | `app/legacy/{page,layout}.tsx` | 読み取り専用の旧ファイル閲覧ルート |
 | `tools/recover-password.mjs` | v1/`.lfl` 両対応のタイプミス復旧 CLI |
-| `wasm-crypto/` | `/bench` 専用の AES-GCM ベンチ（`BenchCipher`） |
