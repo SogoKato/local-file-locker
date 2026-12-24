@@ -43,6 +43,19 @@ const toPending = (
       return { file, subDir: skipTop ? dirs.slice(1) : dirs };
     });
 
+const pickButtonClass =
+  "bg-violet-300 dark:bg-violet-600 disabled:opacity-50 hover:bg-violet-400 hover:dark:bg-violet-700 duration-300 font-semibold px-4 py-2 rounded-full text-sm text-violet-700 dark:text-violet-100 transition-all";
+
+const describeSelection = (files: File[], fromFolder: boolean): string => {
+  if (files.length === 0) return "Nothing selected";
+  const count = `${files.length} file${files.length === 1 ? "" : "s"}`;
+  if (fromFolder) {
+    const top = files[0].webkitRelativePath.split("/")[0];
+    return top ? `${top}/ (${count})` : count;
+  }
+  return files.length === 1 ? files[0].name : count;
+};
+
 const NewFile: React.FC<NewFileProps> = ({
   className,
   entries,
@@ -149,25 +162,45 @@ const NewFile: React.FC<NewFileProps> = ({
     <div className={className}>
       <div className="flex flex-col gap-2 grow">
         <input
-          className="file:bg-violet-300 file:dark:bg-violet-600 file:hover:bg-violet-400 file:hover:dark:bg-violet-700 file:border-0 file:cursor-pointer file:duration-300 file:mr-4 file:rounded-full file:px-4 file:py-2 file:text-sm file:font-semibold file:text-violet-700 dark:file:text-violet-100 file:transition-all"
+          className="hidden"
           type="file"
           multiple
           ref={fileInputRef}
           onChange={onChange(false)}
         />
-        <label className="flex gap-2 items-center text-sm">
-          <span>Folder:</span>
-          <input
-            className="file:bg-violet-300 file:dark:bg-violet-600 file:hover:bg-violet-400 file:hover:dark:bg-violet-700 file:border-0 file:cursor-pointer file:duration-300 file:mr-4 file:rounded-full file:px-4 file:py-2 file:text-sm file:font-semibold file:text-violet-700 dark:file:text-violet-100 file:transition-all"
-            type="file"
-            ref={(el) => {
-              folderInputRef.current = el;
-              el?.setAttribute("webkitdirectory", "");
-            }}
-            onChange={onChange(true)}
-          />
-        </label>
-        {fromFolder ? (
+        <input
+          className="hidden"
+          type="file"
+          ref={(el) => {
+            folderInputRef.current = el;
+            el?.setAttribute("webkitdirectory", "");
+          }}
+          onChange={onChange(true)}
+        />
+        {/* One input can't offer both files and folders, so two buttons
+            drive two hidden inputs and share a single selection summary. */}
+        <div className="flex flex-wrap gap-2 items-center">
+          <button
+            type="button"
+            className={pickButtonClass}
+            disabled={isEncrypting}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Files
+          </button>
+          <button
+            type="button"
+            className={pickButtonClass}
+            disabled={isEncrypting}
+            onClick={() => folderInputRef.current?.click()}
+          >
+            Folder
+          </button>
+          <span className="break-all min-w-0 text-sm" aria-live="polite">
+            {describeSelection(picked, fromFolder)}
+          </span>
+        </div>
+        {fromFolder && picked.length > 0 ? (
           <label className="flex gap-2 items-center text-sm">
             <input
               type="checkbox"
