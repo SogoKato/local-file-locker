@@ -1,0 +1,9 @@
+{
+  "node": "20",
+  "verify": [
+    "pnpm install --frozen-lockfile --ignore-scripts",
+    "pnpm lint",
+    "pnpm build"
+  ],
+  "bot": "dependabot"
+}
